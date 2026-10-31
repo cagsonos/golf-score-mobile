@@ -14,12 +14,23 @@ interface PlayerComparisonProps {
   players: Player[];
   results: RoundResult[];
   onNewComparison: () => void;
+  // Inicio rápido: la pareja llega ya elegida y no se puede cambiar
+  initialPlayerIds?: [string, string];
 }
 
-export default function PlayerComparison({ players, results, onNewComparison }: PlayerComparisonProps) {
-  const [player1Id, setPlayer1Id] = useState<string>('');
-  const [player2Id, setPlayer2Id] = useState<string>('');
-  const [comparison, setComparison] = useState<ComparisonResult | null>(null);
+export default function PlayerComparison({ players, results, onNewComparison, initialPlayerIds }: PlayerComparisonProps) {
+  const [player1Id, setPlayer1Id] = useState<string>(initialPlayerIds?.[0] ?? '');
+  const [player2Id, setPlayer2Id] = useState<string>(initialPlayerIds?.[1] ?? '');
+  const [comparison, setComparison] = useState<ComparisonResult | null>(() => {
+    if (!initialPlayerIds) return null;
+    const [id1, id2] = initialPlayerIds;
+    return createComparison(
+      players.find(p => p.id === id1)!,
+      players.find(p => p.id === id2)!,
+      results.find(r => r.playerId === id1)!,
+      results.find(r => r.playerId === id2)!
+    );
+  });
 
   const handleCompare = () => {
     if (!player1Id || !player2Id) return;
@@ -118,9 +129,11 @@ export default function PlayerComparison({ players, results, onNewComparison }: 
                 {comparison.player1.firstName} vs {comparison.player2.firstName}
               </CardDescription>
             </div>
-            <Button variant="outline" size="sm" onClick={handleNewComparison} className="bg-white text-golf-green hover:bg-white/90">
-              Nueva
-            </Button>
+            {!initialPlayerIds && (
+              <Button variant="outline" size="sm" onClick={handleNewComparison} className="bg-white text-golf-green hover:bg-white/90">
+                Nueva
+              </Button>
+            )}
           </div>
         </CardHeader>
       </Card>

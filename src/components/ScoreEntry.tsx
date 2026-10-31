@@ -14,14 +14,18 @@ interface ScoreEntryProps {
   course: GolfCourse;
   onResultsComplete: (results: RoundResult[]) => void;
   existingResults?: RoundResult[];
+  showPutts?: boolean;
+  saving?: boolean;
 }
 
-export default function ScoreEntry({ players, course, onResultsComplete, existingResults = [] }: ScoreEntryProps) {
+export default function ScoreEntry({ players, course, onResultsComplete, existingResults = [], showPutts = true, saving = false }: ScoreEntryProps) {
   const isMobile = useIsMobile();
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [results, setResults] = useState<RoundResult[]>([]);
   const [holeResults, setHoleResults] = useState<HoleResult[]>([]);
   const [currentHoleIndex, setCurrentHoleIndex] = useState(0);
+  // Sin putts (inicio rápido) se guardan en 0
+  const defaultPutts = showPutts ? 2 : 0;
 
   const currentPlayer = players[currentPlayerIndex];
 
@@ -39,19 +43,19 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
         holeResults: Array.from({ length: 18 }, (_, i) => ({
           hole: i + 1,
           strokes: course.par[i],
-          putts: 2,
+          putts: defaultPutts,
           netStrokes: calculateNetStrokes(course.par[i], player.handicap, course.handicaps[player.teeColor][i])
         })),
         totalStrokes: course.par.reduce((sum, par) => sum + par, 0),
         totalNetStrokes: 0,
-        totalPutts: 36,
+        totalPutts: defaultPutts * 18,
         frontNine: { strokes: 0, netStrokes: 0, putts: 0 },
         backNine: { strokes: 0, netStrokes: 0, putts: 0 }
       }));
 
       setResults(initialResults);
     }
-  }, [players, course, existingResults]);
+  }, [players, course, existingResults, defaultPutts]);
 
   useEffect(() => {
     if (results.length > 0 && currentPlayerIndex < results.length) {
@@ -107,7 +111,7 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
     const defaultHoles = Array.from({ length: 18 }, (_, i) => ({
       hole: i + 1,
       strokes: course.par[i],
-      putts: 2,
+      putts: defaultPutts,
       netStrokes: calculateNetStrokes(course.par[i], currentPlayer.handicap, course.handicaps[currentPlayer.teeColor][i])
     }));
 
@@ -128,7 +132,7 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
         const defaultHoles = Array.from({ length: 18 }, (_, holeIndex) => ({
           hole: holeIndex + 1,
           strokes: course.par[holeIndex],
-          putts: 2,
+          putts: defaultPutts,
           netStrokes: calculateNetStrokes(course.par[holeIndex], player.handicap, course.handicaps[player.teeColor][holeIndex])
         }));
 
@@ -184,17 +188,19 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Putts</label>
-            <Input
-              type="number"
-              min={0}
-              max={6}
-              value={hole.putts}
-              onChange={(e) => updateHoleScore(holeIndex, 'putts', parseInt(e.target.value) || 0)}
-              className="text-center"
-            />
-          </div>
+          {showPutts && (
+            <div>
+              <label className="block text-sm font-medium mb-1">Putts</label>
+              <Input
+                type="number"
+                min={0}
+                max={6}
+                value={hole.putts}
+                onChange={(e) => updateHoleScore(holeIndex, 'putts', parseInt(e.target.value) || 0)}
+                className="text-center"
+              />
+            </div>
+          )}
 
           <div className="text-center p-2 bg-muted rounded">
             <div className="text-sm text-muted-foreground">Neto</div>
@@ -261,7 +267,7 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
         </div>
 
         {/* Large thumb-friendly input area */}
-        <div className="grid grid-cols-2 gap-6 px-2">
+        <div className={`grid ${showPutts ? 'grid-cols-2' : 'grid-cols-1'} gap-6 px-2`}>
           <div className="space-y-3">
             <label className="block text-sm font-semibold text-center">Golpes</label>
             <div className="flex items-center justify-center gap-3">
@@ -285,6 +291,7 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
             </div>
           </div>
 
+          {showPutts && (
           <div className="space-y-3">
             <label className="block text-sm font-semibold text-center">Putts</label>
             <div className="flex items-center justify-center gap-3">
@@ -307,6 +314,7 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
               </Button>
             </div>
           </div>
+          )}
         </div>
 
         {/* Net score display */}
@@ -396,7 +404,7 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
 
           {/* Summary */}
           <div className="p-3 sm:p-4 bg-golf-green/10 rounded-lg border-2 border-golf-green">
-            <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
+            <div className={`grid ${showPutts ? 'grid-cols-3' : 'grid-cols-2'} gap-2 sm:gap-4 text-center`}>
               <div>
                 <div className="text-xl sm:text-2xl font-bold text-golf-green">{currentResult?.totalStrokes || 0}</div>
                 <div className="text-xs sm:text-sm text-muted-foreground">Gross</div>
@@ -405,10 +413,12 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
                 <div className="text-xl sm:text-2xl font-bold text-golf-green">{currentResult?.totalNetStrokes || 0}</div>
                 <div className="text-xs sm:text-sm text-muted-foreground">Neto</div>
               </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-bold text-golf-green">{currentResult?.totalPutts || 0}</div>
-                <div className="text-xs sm:text-sm text-muted-foreground">Putts</div>
-              </div>
+              {showPutts && (
+                <div>
+                  <div className="text-xl sm:text-2xl font-bold text-golf-green">{currentResult?.totalPutts || 0}</div>
+                  <div className="text-xs sm:text-sm text-muted-foreground">Putts</div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -448,6 +458,7 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
 
               <Button
                 onClick={handleSaveAndContinue}
+                disabled={saving}
                 className="flex-1 sm:flex-none bg-golf-green hover:bg-golf-green/90"
               >
                 <Save className="w-4 h-4 mr-1" />
