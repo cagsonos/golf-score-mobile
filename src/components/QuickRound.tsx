@@ -37,6 +37,8 @@ interface QuickRoundProps {
 }
 
 const fullName = (p: Player) => `${p.firstName} ${p.lastName}`;
+const isComplete = (session: GameSession, playerId: string) =>
+  session.results.some((r) => r.playerId === playerId && r.holeResults.length === 18);
 const NO_RESULTS: RoundResult[] = [];
 
 export default function QuickRound({ onFinish }: QuickRoundProps) {
@@ -146,11 +148,13 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
     const others = session.players.filter((p) => p.id !== me!.id);
     setSessionId(session.id);
     setDate(session.date);
-    setPlayers([mine, ...others]);
-    setResults(session.results);
-    setRival(others[others.length - 1] ?? null);
+    // Un guardado que falló a medias deja jugadores sin hoyos: esos no cuentan como liquidados
+    const settled = others.filter((p) => isComplete(session, p.id));
+    setPlayers([mine, ...settled]);
+    setResults(session.results.filter((r) => r.holeResults.length === 18));
+    setRival(settled[settled.length - 1] ?? null);
     session.players.forEach((p) => savedIds.current.add(p.id));
-    setStep('pickRival');
+    setStep(isComplete(session, mine.id) ? 'pickRival' : 'myScore');
   };
 
   // Jugador de la pantalla de score actual. Arrays memorizados: ScoreEntry se reinicia si cambian.
@@ -170,7 +174,7 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
     const result = normalizeResult(scorePlayer, raw);
 
     if (step === 'myScore') {
-      setResults([result, ...results.slice(1)]);
+      setResults([result, ...results.filter((r) => r.playerId !== result.playerId)]);
       setStep('pickRival');
     } else if (step === 'rivalScore') {
       if (await saveRound([...players, scorePlayer], [...results, result])) setStep('compare');
@@ -180,8 +184,9 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
     }
   };
 
+  // Desactivado mientras guarda: si el guardado falla, la tarjeta sigue en pantalla para reintentar
   const backButton = (onClick: () => void) => (
-    <Button variant="ghost" onClick={onClick} className="mb-2 -ml-2 text-golf-green">
+    <Button variant="ghost" onClick={onClick} disabled={saving} className="mb-2 -ml-2 text-golf-green">
       <ArrowLeft className="w-4 h-4 mr-1" />
       Atrás
     </Button>
@@ -206,7 +211,7 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
   }
 
   if (step === 'resume' && resumable) {
-    const rivals = resumable.players.filter((p) => p.id !== me!.id);
+    const rivals = resumable.players.filter((p) => p.id !== me!.id && isComplete(resumable, p.id));
     return (
       <Card className="shadow-[var(--shadow-card)]">
         <CardHeader className="bg-gradient-to-r from-golf-green to-golf-fairway text-white rounded-t-lg p-3 sm:p-6">
@@ -214,7 +219,11 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
         </CardHeader>
         <CardContent className="p-3 sm:p-6 space-y-4">
           <p className="text-center">
-            Ya liquidaste con: <span className="font-semibold">{rivals.map(fullName).join(', ')}</span>
+            {rivals.length > 0 ? (
+              <>Ya liquidaste con: <span className="font-semibold">{rivals.map(fullName).join(', ')}</span></>
+            ) : (
+              'Todavía no has liquidado con nadie.'
+            )}
           </p>
           <Button onClick={() => resume(resumable)} className="w-full h-12 bg-golf-green hover:bg-golf-green/90 text-base">
             Seguir con esta
