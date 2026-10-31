@@ -266,20 +266,24 @@ export const gameSessionsService = {
 
     if (sessionError) throw sessionError;
 
-    // Add players to session with their current handicap
-    const sessionPlayers = sessionData.players.map(player => ({
-      session_id: session.id,
+    await this.addPlayers(session.id, sessionData.players);
+
+    return session.id;
+  },
+
+  // Agrega jugadores a una partida existente con el handicap del momento
+  async addPlayers(sessionId: string, players: Player[]): Promise<void> {
+    const sessionPlayers = players.map(player => ({
+      session_id: sessionId,
       player_id: player.id,
       handicap: player.handicap // Save the player's handicap at the time of the game
     }));
 
-    const { error: playersError } = await supabase
+    const { error } = await supabase
       .from('session_players')
       .insert(sessionPlayers);
 
-    if (playersError) throw playersError;
-
-    return session.id;
+    if (error) throw error;
   },
 
   async saveResults(sessionId: string, results: RoundResult[], course: GolfCourse): Promise<void> {
