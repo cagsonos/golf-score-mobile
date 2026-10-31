@@ -11,9 +11,9 @@ Acordado con el usuario el 2026-10-30 (sesión `/grill-me`). Objetivo: cargar sc
 5. **Su score:** hoyo por hoyo con − y +, arrancando en par. **Sin putts** (se guardan en 0).
 6. **Un rival:** lista de jugadores guardados como botones; arriba los que jugaron con el usuario más recientemente. Handicap y tee ajustables solo para esta partida. Solo jugadores ya guardados: no se crean jugadores aquí. No aparecen ni el usuario ni los rivales ya liquidados en esta partida.
 7. **Score del rival:** igual que el del usuario.
-8. **Comparación:** la vista actual de 3 pestañas (Medal, Match, Skins), usuario contra ese rival, ya armada (sin tener que elegir los dos jugadores).
+8. **Comparación:** la vista actual de 3 pestañas (Medal, Match, Skins), usuario contra ese rival, ya armada (sin tener que elegir los dos jugadores). Si ya hay más de un rival, arriba hay un botón por rival para volver a ver la liquidación con cualquiera (pedido del usuario, 2026-10-30).
 9. **Guardar:** al terminar cada rival se guarda. Una sola partida que va creciendo: el primer rival la crea (usuario + rival); los siguientes se agregan a la misma.
-10. **Corregir:** botón "Corregir scores" en la comparación → elegir la tarjeta del rival o la propia, cambiar, volver a comparar; se guarda solo. Si se corrige la tarjeta propia y ya hay otros rivales liquidados, avisar que esas liquidaciones cambian (nombrándolos).
+10. **Corregir:** botón "Corregir scores" en la comparación → elegir la tarjeta propia o la de **cualquier** rival de la partida (no solo el actual; pedido del usuario, 2026-10-30); si es un rival anterior, la comparación se abre con él, cambiar, volver a comparar; se guarda solo. Si se corrige la tarjeta propia y ya hay otros rivales liquidados, avisar que esas liquidaciones cambian (nombrándolos).
 11. **Siguiente rival** → vuelve al paso 6. **Terminar** → vuelve al inicio de la app.
 
 ## Decisiones tomadas por Claude (el usuario no las objetó)

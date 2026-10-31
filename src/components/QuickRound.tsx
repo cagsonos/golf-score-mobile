@@ -19,6 +19,7 @@ import QuickPlayerPicker from '@/components/QuickPlayerPicker';
 import ScoreEntry from '@/components/ScoreEntry';
 import PlayerComparison from '@/components/PlayerComparison';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 type Step =
   | 'loading'
@@ -180,7 +181,11 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
       if (await saveRound([...players, scorePlayer], [...results, result])) setStep('compare');
     } else if (step === 'correct') {
       const next = results.map((r) => (r.playerId === scorePlayer.id ? result : r));
-      if (await saveRound(players, next)) setStep('compare');
+      if (await saveRound(players, next)) {
+        // Si corregí a un rival anterior, la comparación se abre con él para volver a liquidar
+        if (scorePlayer.id !== players[0].id) setRival(scorePlayer);
+        setStep('compare');
+      }
     }
   };
 
@@ -303,6 +308,21 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
   if (step === 'compare' && rival) {
     return (
       <div className="space-y-4">
+        {/* Volver a ver la liquidación con cualquier rival de la partida */}
+        {players.length > 2 && (
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {players.slice(1).map((p) => (
+              <Button
+                key={p.id}
+                variant={p.id === rival.id ? 'default' : 'outline'}
+                onClick={() => setRival(p)}
+                className={cn('h-10 shrink-0', p.id === rival.id && 'bg-golf-green hover:bg-golf-green/90')}
+              >
+                {p.firstName}
+              </Button>
+            ))}
+          </div>
+        )}
         <PlayerComparison
           key={rival.id}
           players={players}
@@ -345,9 +365,12 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
           </div>
         </CardHeader>
         <CardContent className="p-3 sm:p-6 space-y-3">
-          <Button variant="outline" onClick={() => pick(rival.id)} className="w-full h-12 text-base">
-            {fullName(rival)}
-          </Button>
+          {/* El rival actual primero, luego los anteriores del más reciente al más antiguo */}
+          {[rival, ...[...others].reverse()].map((p) => (
+            <Button key={p.id} variant="outline" onClick={() => pick(p.id)} className="w-full h-12 text-base">
+              {fullName(p)}
+            </Button>
+          ))}
           <Button variant="outline" onClick={() => pick(players[0].id)} className="w-full h-12 text-base">
             La mía ({fullName(players[0])})
           </Button>
