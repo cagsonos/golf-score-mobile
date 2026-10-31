@@ -32,6 +32,8 @@ Si surgen errores de instalación de deps, este repo ya trae `.npmrc` con `legac
 
 Flujo principal: `course → players → scores → results → comparison → evolution`.
 
+**Inicio rápido** (paso `'quick'`, botón arriba de `course`): [src/components/QuickRound.tsx](src/components/QuickRound.tsx) carga siempre "Club Campestre de la Sabana" y a "Carlos Gutiérrez" (por nombre, en [src/utils/quickRound.ts](src/utils/quickRound.ts)), y liquida rival por rival sin putts. Guarda después de cada rival en una sola partida que crece, y retoma la de hoy si existe. Spec: [docs/superpowers/specs/2026-10-30-inicio-rapido.md](docs/superpowers/specs/2026-10-30-inicio-rapido.md).
+
 **Path alias:** `@/` → `src/`. Úsalo siempre, no rutas relativas largas.
 
 ### Capas

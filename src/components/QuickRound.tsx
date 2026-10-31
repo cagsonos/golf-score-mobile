@@ -59,6 +59,11 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
   // Jugadores que ya están en session_players (para no insertarlos dos veces al reintentar)
   const savedIds = useRef(new Set<string>());
 
+  // Cada paso abre arriba (en el celular la lista de rivales es larga)
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
+
   useEffect(() => {
     const load = async () => {
       try {

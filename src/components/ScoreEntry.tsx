@@ -38,20 +38,10 @@ export default function ScoreEntry({ players, course, onResultsComplete, existin
     if (existingResults.length > 0) {
       setResults(existingResults);
     } else {
-      const initialResults = players.map(player => ({
-        playerId: player.id,
-        holeResults: Array.from({ length: 18 }, (_, i) => ({
-          hole: i + 1,
-          strokes: course.par[i],
-          putts: defaultPutts,
-          netStrokes: calculateNetStrokes(course.par[i], player.handicap, course.handicaps[player.teeColor][i])
-        })),
-        totalStrokes: course.par.reduce((sum, par) => sum + par, 0),
-        totalNetStrokes: 0,
-        totalPutts: defaultPutts * 18,
-        frontNine: { strokes: 0, netStrokes: 0, putts: 0 },
-        backNine: { strokes: 0, netStrokes: 0, putts: 0 }
-      }));
+      // Arranca en par con los totales ya calculados (antes el neto quedaba en 0 si no se tocaba ningún hoyo)
+      const initialResults = players.map(player =>
+        calculateRoundResult(player, course, course.par, course.par.map(() => defaultPutts))
+      );
 
       setResults(initialResults);
     }

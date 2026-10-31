@@ -6,6 +6,7 @@ import ScoreEntry from '@/components/ScoreEntry';
 import PlayerComparison from '@/components/PlayerComparison';
 import GameHistory from '@/components/GameHistory';
 import ImportRound from '@/components/ImportRound';
+import QuickRound from '@/components/QuickRound';
 import { Button } from '@/components/ui/button';
 import { Settings as SettingsIcon, History, MapPin, Users, Trophy, Target, FileText } from 'lucide-react';
 import PlayerResultCards from '@/components/PlayerResultCards';
@@ -16,7 +17,7 @@ import { golfCoursesService, gameSessionsService } from '@/services/golfService'
 import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 
-type AppStep = 'course' | 'players' | 'scores' | 'comparison' | 'results' | 'evolution' | 'history' | 'settings' | 'import';
+type AppStep = 'course' | 'players' | 'scores' | 'comparison' | 'results' | 'evolution' | 'history' | 'settings' | 'import' | 'quick';
 
 const Index = () => {
   const { toast } = useToast();
@@ -206,6 +207,7 @@ const Index = () => {
         return true;
       case 'history':
       case 'import':
+      case 'quick':
         return true;
       default:
         return false;
@@ -229,7 +231,7 @@ const Index = () => {
     }
   };
 
-  const showMainNav = currentStep !== 'settings' && currentStep !== 'history' && currentStep !== 'import';
+  const showMainNav = currentStep !== 'settings' && currentStep !== 'history' && currentStep !== 'import' && currentStep !== 'quick';
 
   return (
     <div
@@ -286,7 +288,7 @@ const Index = () => {
             <p className="text-muted-foreground text-sm md:text-lg">
               Registra y compara resultados de golf
             </p>
-            {gameSession && currentStep !== 'history' && currentStep !== 'settings' && currentStep !== 'import' && (
+            {gameSession && currentStep !== 'history' && currentStep !== 'settings' && currentStep !== 'import' && currentStep !== 'quick' && (
               <div className="mt-2 md:mt-4 flex justify-center">
                 <div className="bg-card md:bg-card/90 md:backdrop-blur-sm px-3 md:px-6 py-2 md:py-3 rounded-lg border border-golf-green/20 shadow-golf w-full md:w-auto">
                   <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
@@ -364,6 +366,15 @@ const Index = () => {
           {/* Main Content */}
           <div className="flex justify-center">
             <div className="w-full max-w-4xl">
+              {currentStep === 'course' && (
+                <Button
+                  onClick={() => setCurrentStep('quick')}
+                  className="w-full h-14 mb-3 text-lg font-semibold bg-golf-green hover:bg-golf-green/90 shadow-golf"
+                >
+                  ⚡ Inicio rápido · La Sabana
+                </Button>
+              )}
+
               {currentStep === 'course' && (
                 <div className="bg-card md:bg-card/95 md:backdrop-blur-sm rounded-xl p-3 sm:p-6 border border-golf-green/20 shadow-golf">
                   <CourseSetup
@@ -446,6 +457,12 @@ const Index = () => {
                 </div>
               )}
 
+              {currentStep === 'quick' && (
+                <div className="bg-card md:bg-card/95 md:backdrop-blur-sm rounded-xl p-3 sm:p-6 border border-golf-green/20 shadow-golf">
+                  <QuickRound onFinish={resetApp} />
+                </div>
+              )}
+
               {currentStep === 'import' && (
                 <div className="bg-card md:bg-card/95 md:backdrop-blur-sm rounded-xl p-3 sm:p-6 border border-golf-green/20 shadow-golf">
                   <ImportRound
@@ -458,7 +475,7 @@ const Index = () => {
           </div>
 
           {/* Navigation Help - desktop only */}
-          {currentStep !== 'course' && currentStep !== 'settings' && currentStep !== 'history' && currentStep !== 'import' && (
+          {currentStep !== 'course' && currentStep !== 'settings' && currentStep !== 'history' && currentStep !== 'import' && currentStep !== 'quick' && (
             <div className="hidden md:block text-center mt-8 space-y-2">
               <div className="bg-card/80 backdrop-blur-sm rounded-lg p-4 border border-golf-green/20 inline-block">
                 <p className="text-sm text-muted-foreground mb-2">

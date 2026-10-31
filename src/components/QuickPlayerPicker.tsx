@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { Fragment, ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, Minus, Plus } from 'lucide-react';
@@ -69,68 +69,68 @@ export default function QuickPlayerPicker({
               const tee = teeOf(p.teeColor);
               const isSelected = selected?.id === p.id;
               return (
-                <button
-                  key={p.id}
-                  onClick={() => select(p)}
-                  className={cn(
-                    'w-full h-12 px-4 rounded-lg border flex items-center justify-between text-left transition-colors',
-                    isSelected ? 'bg-golf-green text-white border-golf-green' : 'bg-card hover:bg-golf-green/10'
+                <Fragment key={p.id}>
+                  <button
+                    onClick={() => select(p)}
+                    className={cn(
+                      'w-full h-12 px-4 rounded-lg border flex items-center justify-between text-left transition-colors',
+                      isSelected ? 'bg-golf-green text-white border-golf-green' : 'bg-card hover:bg-golf-green/10'
+                    )}
+                  >
+                    <span className="font-medium truncate">
+                      {p.firstName} {p.lastName}
+                    </span>
+                    <span className="flex items-center gap-2 text-sm shrink-0">
+                      <span className={cn('h-2.5 w-2.5 rounded-full', tee.dot)} />
+                      HCP {p.handicap}
+                    </span>
+                  </button>
+                  {isSelected && (
+                    <div className="p-3 rounded-lg border-2 border-golf-green bg-golf-green/5 space-y-4">
+                      <div className="text-sm text-muted-foreground text-center">
+                        Solo para esta partida: {selected.firstName} {selected.lastName}
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold">Handicap</span>
+                        <div className="flex items-center gap-3">
+                          <Button variant="outline" size="icon" className="w-12 h-12 rounded-full" onClick={() => setHandicap(handicap - 1)}>
+                            <Minus className="w-5 h-5" />
+                          </Button>
+                          <span className="text-3xl font-bold w-12 text-center tabular-nums">{handicap}</span>
+                          <Button variant="outline" size="icon" className="w-12 h-12 rounded-full" onClick={() => setHandicap(handicap + 1)}>
+                            <Plus className="w-5 h-5" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        {TEES.map((t) => (
+                          <button
+                            key={t.color}
+                            onClick={() => setTeeColor(t.color)}
+                            className={cn(
+                              'h-12 rounded-lg border flex items-center justify-center gap-2 font-medium',
+                              teeColor === t.color ? 'border-golf-green border-2 bg-golf-green/10' : 'bg-card'
+                            )}
+                          >
+                            <span className={cn('h-3 w-3 rounded-full', t.dot)} />
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <Button
+                        onClick={() => onConfirm({ ...p, handicap, teeColor })}
+                        className="w-full h-12 bg-golf-green hover:bg-golf-green/90 text-base"
+                      >
+                        {confirmLabel}
+                      </Button>
+                    </div>
                   )}
-                >
-                  <span className="font-medium truncate">
-                    {p.firstName} {p.lastName}
-                  </span>
-                  <span className="flex items-center gap-2 text-sm shrink-0">
-                    <span className={cn('h-2.5 w-2.5 rounded-full', tee.dot)} />
-                    HCP {p.handicap}
-                  </span>
-                </button>
+                </Fragment>
               );
             })}
-          </div>
-        )}
-
-        {selected && (
-          <div className="p-3 rounded-lg border-2 border-golf-green bg-golf-green/5 space-y-4">
-            <div className="text-sm text-muted-foreground text-center">
-              Solo para esta partida: {selected.firstName} {selected.lastName}
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="font-semibold">Handicap</span>
-              <div className="flex items-center gap-3">
-                <Button variant="outline" size="icon" className="w-12 h-12 rounded-full" onClick={() => setHandicap(handicap - 1)}>
-                  <Minus className="w-5 h-5" />
-                </Button>
-                <span className="text-3xl font-bold w-12 text-center tabular-nums">{handicap}</span>
-                <Button variant="outline" size="icon" className="w-12 h-12 rounded-full" onClick={() => setHandicap(handicap + 1)}>
-                  <Plus className="w-5 h-5" />
-                </Button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {TEES.map((t) => (
-                <button
-                  key={t.color}
-                  onClick={() => setTeeColor(t.color)}
-                  className={cn(
-                    'h-12 rounded-lg border flex items-center justify-center gap-2 font-medium',
-                    teeColor === t.color ? 'border-golf-green border-2 bg-golf-green/10' : 'bg-card'
-                  )}
-                >
-                  <span className={cn('h-3 w-3 rounded-full', t.dot)} />
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
-            <Button
-              onClick={() => onConfirm({ ...selected, handicap, teeColor })}
-              className="w-full h-12 bg-golf-green hover:bg-golf-green/90 text-base"
-            >
-              {confirmLabel}
-            </Button>
           </div>
         )}
       </CardContent>
