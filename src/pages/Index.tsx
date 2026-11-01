@@ -128,6 +128,8 @@ const Index = () => {
           });
         } else {
           console.log('Using existing session:', sessionId);
+          // Partida cargada del historial: anotar a los jugadores que se agregaron después
+          await gameSessionsService.addMissingPlayers(sessionId, players);
         }
 
         // Guardar resultados en Supabase

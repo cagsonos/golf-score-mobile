@@ -286,6 +286,20 @@ export const gameSessionsService = {
     if (error) throw error;
   },
 
+  // Agrega solo los jugadores que aún no están en la partida (al editar una ya guardada)
+  async addMissingPlayers(sessionId: string, players: Player[]): Promise<void> {
+    const { data, error } = await supabase
+      .from('session_players')
+      .select('player_id')
+      .eq('session_id', sessionId);
+
+    if (error) throw error;
+
+    const savedIds = new Set(data.map(sp => sp.player_id));
+    const missing = players.filter(p => !savedIds.has(p.id));
+    if (missing.length > 0) await this.addPlayers(sessionId, missing);
+  },
+
   async saveResults(sessionId: string, results: RoundResult[], course: GolfCourse): Promise<void> {
     // Delete existing hole results for this session
     await supabase
