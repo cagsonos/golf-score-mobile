@@ -8,7 +8,12 @@ import { createComparison } from '@/utils/golfCalculations';
 import SkinsBoard from '@/components/SkinsBoard';
 import MedalBoard from '@/components/MedalBoard';
 import MatchBoard from '@/components/MatchBoard';
-import { Trophy, Target, Medal, Coins } from 'lucide-react';
+import WhatsAppShareDialog from '@/components/WhatsAppShareDialog';
+import { playersService } from '@/services/golfService';
+import { buildWhatsAppSummary, SummaryOption } from '@/utils/whatsappSummary';
+import { findMe } from '@/utils/quickRound';
+import { useToast } from '@/hooks/use-toast';
+import { Trophy, Target, Medal, Coins, MessageCircle } from 'lucide-react';
 
 interface PlayerComparisonProps {
   players: Player[];
@@ -16,9 +21,16 @@ interface PlayerComparisonProps {
   onNewComparison: () => void;
   // Inicio rápido: la pareja llega ya elegida y no se puede cambiar
   initialPlayerIds?: [string, string];
+  // Con campo y fecha de la partida se puede enviar el resumen por WhatsApp
+  courseName?: string;
+  date?: Date;
 }
 
-export default function PlayerComparison({ players, results, onNewComparison, initialPlayerIds }: PlayerComparisonProps) {
+export default function PlayerComparison({ players, results, onNewComparison, initialPlayerIds, courseName, date }: PlayerComparisonProps) {
+  const { toast } = useToast();
+  const [shareOpen, setShareOpen] = useState(false);
+  // Números guardados en esta pantalla: los jugadores llegan por props y no se recargan
+  const [savedPhones, setSavedPhones] = useState<Record<string, string>>({});
   const [player1Id, setPlayer1Id] = useState<string>(initialPlayerIds?.[0] ?? '');
   const [player2Id, setPlayer2Id] = useState<string>(initialPlayerIds?.[1] ?? '');
   const [comparison, setComparison] = useState<ComparisonResult | null>(() => {
@@ -114,6 +126,35 @@ export default function PlayerComparison({ players, results, onNewComparison, in
   const result1 = results.find(r => r.playerId === player1Id)!;
   const result2 = results.find(r => r.playerId === player2Id)!;
 
+  const withPhone = (p: Player): Player => ({ ...p, phone: savedPhones[p.id] ?? p.phone ?? null });
+  const sharePlayers: [Player, Player] = [withPhone(comparison.player1), withPhone(comparison.player2)];
+  // Si uno de los dos soy yo, se lo envío al otro; si son dos amigos, al segundo
+  const me = findMe(sharePlayers);
+  const defaultRecipientId = me && me.id === sharePlayers[1].id ? sharePlayers[0].id : sharePlayers[1].id;
+
+  const buildMessage = (options: SummaryOption[]) =>
+    buildWhatsAppSummary({
+      courseName: courseName!,
+      date: date!,
+      comparison,
+      handicaps: [comparison.player1.handicap, comparison.player2.handicap],
+      options,
+    });
+
+  const savePhone = async (playerId: string, phone: string) => {
+    try {
+      await playersService.update(playerId, { phone });
+      setSavedPhones(prev => ({ ...prev, [playerId]: phone }));
+    } catch (error) {
+      console.error('Error saving phone:', error);
+      toast({
+        title: 'No se pudo guardar el número',
+        description: 'WhatsApp se abrió igual. La próxima vez tendrás que escribirlo de nuevo.',
+        variant: 'destructive',
+      });
+    }
+  };
+
   return (
     <div className="w-full max-w-6xl mx-auto space-y-6">
       {/* Header */}
@@ -196,6 +237,24 @@ export default function PlayerComparison({ players, results, onNewComparison, in
           </Card>
         </TabsContent>
       </Tabs>
+
+      {courseName && date && (
+        <>
+          <Button variant="outline" onClick={() => setShareOpen(true)} className="w-full h-12 text-base">
+            <MessageCircle className="w-4 h-4 mr-2" />
+            Enviar por WhatsApp
+          </Button>
+          <WhatsAppShareDialog
+            key={`${comparison.player1.id}-${comparison.player2.id}`}
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+            players={sharePlayers}
+            defaultRecipientId={defaultRecipientId}
+            buildMessage={buildMessage}
+            onPhoneChange={savePhone}
+          />
+        </>
+      )}
     </div>
   );
 }

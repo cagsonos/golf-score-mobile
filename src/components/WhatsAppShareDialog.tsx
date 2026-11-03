@@ -4,6 +4,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { MessageCircle } from 'lucide-react';
 import { Player } from '@/types/golf';
 import {
@@ -17,52 +18,88 @@ import {
 interface WhatsAppShareDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  rival: Player;
+  // Los dos jugadores de la comparación; el mensaje se le envía a uno de ellos
+  players: [Player, Player];
+  defaultRecipientId: string;
   buildMessage: (options: SummaryOption[]) => string;
   // Se llama con el número normalizado cuando cambió respecto al guardado
-  onPhoneChange: (phone: string) => void;
+  onPhoneChange: (playerId: string, phone: string) => void;
 }
 
-export default function WhatsAppShareDialog({ open, onOpenChange, rival, buildMessage, onPhoneChange }: WhatsAppShareDialogProps) {
+const savedPhoneInput = (p: Player) => (p.phone ? `+${p.phone}` : '');
+
+export default function WhatsAppShareDialog({
+  open,
+  onOpenChange,
+  players,
+  defaultRecipientId,
+  buildMessage,
+  onPhoneChange,
+}: WhatsAppShareDialogProps) {
   const [selected, setSelected] = useState<SummaryOption[]>(DEFAULT_SUMMARY_OPTIONS);
-  const [phoneInput, setPhoneInput] = useState(rival.phone ? `+${rival.phone}` : '');
+  const [recipientId, setRecipientId] = useState(defaultRecipientId);
+  const recipient = players.find((p) => p.id === recipientId) ?? players[1];
+  const [phoneInput, setPhoneInput] = useState(() => savedPhoneInput(recipient));
   const phone = normalizePhone(phoneInput);
 
   const toggle = (key: SummaryOption, checked: boolean) =>
     setSelected((prev) => (checked ? [...prev, key] : prev.filter((k) => k !== key)));
 
+  const pickRecipient = (id: string) => {
+    setRecipientId(id);
+    setPhoneInput(savedPhoneInput(players.find((p) => p.id === id)!));
+  };
+
   const send = () => {
     // Abrir WhatsApp dentro del clic: si se abre después de un await, el navegador lo bloquea
     window.open(whatsAppUrl(phone, buildMessage(selected)), '_blank', 'noopener');
-    if (phone !== (rival.phone ?? '')) onPhoneChange(phone);
+    if (phone !== (recipient.phone ?? '')) onPhoneChange(recipient.id, phone);
     onOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>¿Qué resultados le envías a {rival.firstName}?</DialogTitle>
+          <DialogTitle>Enviar por WhatsApp</DialogTitle>
           <DialogDescription>WhatsApp se abre con el mensaje escrito. Tú decides si lo envías.</DialogDescription>
         </DialogHeader>
 
-        <div className="divide-y">
-          {SUMMARY_OPTIONS.map((o) => (
-            <Label key={o.key} className="flex items-center gap-3 py-2.5 text-base font-normal cursor-pointer">
-              <Checkbox
-                checked={selected.includes(o.key)}
-                onCheckedChange={(c) => toggle(o.key, c === true)}
-                className="h-5 w-5"
-              />
-              {o.label}
-            </Label>
-          ))}
+        <div className="space-y-2">
+          <Label>¿A quién se lo envías?</Label>
+          <RadioGroup value={recipientId} onValueChange={pickRecipient} className="grid grid-cols-2 gap-2">
+            {players.map((p) => (
+              <Label
+                key={p.id}
+                className="flex items-center gap-2 rounded-lg border p-3 text-base font-normal cursor-pointer has-[[data-state=checked]]:border-golf-green"
+              >
+                <RadioGroupItem value={p.id} />
+                {p.firstName}
+              </Label>
+            ))}
+          </RadioGroup>
+        </div>
+
+        <div>
+          <Label>¿Qué resultados le envías?</Label>
+          <div className="divide-y">
+            {SUMMARY_OPTIONS.map((o) => (
+              <Label key={o.key} className="flex items-center gap-3 py-2.5 text-base font-normal cursor-pointer">
+                <Checkbox
+                  checked={selected.includes(o.key)}
+                  onCheckedChange={(c) => toggle(o.key, c === true)}
+                  className="h-5 w-5"
+                />
+                {o.label}
+              </Label>
+            ))}
+          </div>
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="rival-phone">WhatsApp de {rival.firstName}</Label>
+          <Label htmlFor="recipient-phone">WhatsApp de {recipient.firstName}</Label>
           <Input
-            id="rival-phone"
+            id="recipient-phone"
             type="tel"
             inputMode="tel"
             placeholder="300 123 4567"

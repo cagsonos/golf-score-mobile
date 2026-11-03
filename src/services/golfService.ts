@@ -218,7 +218,8 @@ export const gameSessionsService = {
         lastName: sp.players.last_name,
         code: sp.players.code,
         handicap: sp.handicap, // Use handicap from session_players (at time of game)
-        teeColor: sp.players.tee_color as 'blue' | 'white' | 'red'
+        teeColor: sp.players.tee_color as 'blue' | 'white' | 'red',
+        phone: sp.players.phone ?? null
       }));
 
       const results: RoundResult[] = this.processHoleResults(session.hole_results, players, course);
