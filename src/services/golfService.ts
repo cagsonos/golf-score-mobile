@@ -182,59 +182,76 @@ export const playersService = {
 };
 
 // Game Sessions Service
+const SESSION_SELECT = `
+  *,
+  golf_courses (*),
+  session_players (
+    handicap,
+    players (*)
+  ),
+  hole_results (*)
+`;
+
 export const gameSessionsService = {
   async getAll(): Promise<GameSession[]> {
     const { data, error } = await supabase
       .from('game_sessions')
-      .select(`
-        *,
-        golf_courses (*),
-        session_players (
-          handicap,
-          players (*)
-        ),
-        hole_results (*)
-      `)
+      .select(SESSION_SELECT)
       .order('date', { ascending: false });
     
     if (error) throw error;
     
-    return data.map(session => {
-      const course: GolfCourse = {
-        id: session.golf_courses.id,
-        name: session.golf_courses.name,
-        holes: session.golf_courses.holes,
-        par: session.golf_courses.par,
-        handicaps: {
-          blue: session.golf_courses.handicaps_blue,
-          white: session.golf_courses.handicaps_white,
-          red: session.golf_courses.handicaps_red
-        }
-      };
+    return data.map(session => this.toGameSession(session));
+  },
 
-      const players: Player[] = session.session_players.map((sp: any) => ({
-        id: sp.players.id,
-        firstName: sp.players.first_name,
-        lastName: sp.players.last_name,
-        code: sp.players.code,
-        handicap: sp.handicap, // Use handicap from session_players (at time of game)
-        teeColor: sp.players.tee_color as 'blue' | 'white' | 'red',
-        phone: sp.players.phone ?? null
-      }));
+  // Una sola partida (link de solo lectura). null si no existe.
+  async getById(id: string): Promise<GameSession | null> {
+    const { data, error } = await supabase
+      .from('game_sessions')
+      .select(SESSION_SELECT)
+      .eq('id', id)
+      .maybeSingle();
 
-      const results: RoundResult[] = this.processHoleResults(session.hole_results, players, course);
+    if (error) throw error;
+    return data ? this.toGameSession(data) : null;
+  },
 
-      // Fix date parsing to avoid timezone issues
-      const sessionDate = new Date(session.date + 'T12:00:00');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  toGameSession(session: any): GameSession {
+    const course: GolfCourse = {
+      id: session.golf_courses.id,
+      name: session.golf_courses.name,
+      holes: session.golf_courses.holes,
+      par: session.golf_courses.par,
+      handicaps: {
+        blue: session.golf_courses.handicaps_blue,
+        white: session.golf_courses.handicaps_white,
+        red: session.golf_courses.handicaps_red
+      }
+    };
 
-      return {
-        id: session.id,
-        course,
-        date: sessionDate,
-        players,
-        results
-      };
-    });
+    const players: Player[] = session.session_players.map((sp: any) => ({
+      id: sp.players.id,
+      firstName: sp.players.first_name,
+      lastName: sp.players.last_name,
+      code: sp.players.code,
+      handicap: sp.handicap, // Use handicap from session_players (at time of game)
+      teeColor: sp.players.tee_color as 'blue' | 'white' | 'red',
+      phone: sp.players.phone ?? null
+    }));
+
+    const results: RoundResult[] = this.processHoleResults(session.hole_results, players, course);
+
+    // Fix date parsing to avoid timezone issues
+    const sessionDate = new Date(session.date + 'T12:00:00');
+
+    return {
+      id: session.id,
+      course,
+      date: sessionDate,
+      players,
+      results
+    };
   },
 
   // ¿Ya hay una partida ese día en ese campo? (fecha como YYYY-MM-DD)

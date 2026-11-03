@@ -4,7 +4,7 @@ import { getMatchPlayNineStatus, getMatchPlayProgress } from '@/utils/golfCalcul
 // Resumen de la liquidación contra un rival para mandarlo por WhatsApp.
 // WhatsApp pone en negrita lo que va entre *asteriscos*.
 
-export type SummaryOption = 'medal1' | 'medal2' | 'medalTotal' | 'match1' | 'match2' | 'matchTotal' | 'skins';
+export type SummaryOption = 'medal1' | 'medal2' | 'medalTotal' | 'match1' | 'match2' | 'matchTotal' | 'skins' | 'link';
 
 export const SUMMARY_OPTIONS: { key: SummaryOption; label: string }[] = [
   { key: 'medal1', label: 'Medal primera vuelta' },
@@ -14,9 +14,10 @@ export const SUMMARY_OPTIONS: { key: SummaryOption; label: string }[] = [
   { key: 'match2', label: 'Match segunda vuelta' },
   { key: 'matchTotal', label: 'Match total' },
   { key: 'skins', label: 'Skins' },
+  { key: 'link', label: 'Link para ver el detalle' },
 ];
 
-export const DEFAULT_SUMMARY_OPTIONS: SummaryOption[] = ['medal1', 'medal2', 'match1', 'match2'];
+export const DEFAULT_SUMMARY_OPTIONS: SummaryOption[] = ['medal1', 'medal2', 'match1', 'match2', 'link'];
 
 type Side = 'player1' | 'player2' | 'tie';
 
@@ -40,9 +41,11 @@ interface SummaryInput {
   // Handicaps de esta partida (pueden diferir del handicap actual del jugador)
   handicaps: [number, number];
   options: SummaryOption[];
+  // Link de solo lectura a la comparación; sin él se ignora la opción 'link'
+  link?: string;
 }
 
-export function buildWhatsAppSummary({ courseName, date, comparison, handicaps, options }: SummaryInput): string {
+export function buildWhatsAppSummary({ courseName, date, comparison, handicaps, options, link }: SummaryInput): string {
   const { player1, player2, medalPlay, matchPlay, skins } = comparison;
   const name: Record<'player1' | 'player2', string> = { player1: player1.firstName, player2: player2.firstName };
 
@@ -74,7 +77,7 @@ export function buildWhatsAppSummary({ courseName, date, comparison, handicaps, 
     return `• Skins: ${win(`${name[skins.winner]} +${diff}`)} ${holes}`;
   };
 
-  const lines: Record<SummaryOption, () => string> = {
+  const lines: Record<Exclude<SummaryOption, 'link'>, () => string> = {
     medal1: () => medal('Medal 1ª vuelta', medalPlay.frontNine),
     medal2: () => medal('Medal 2ª vuelta', medalPlay.backNine),
     medalTotal: () => medal('Medal total', medalPlay.total),
@@ -84,11 +87,17 @@ export function buildWhatsAppSummary({ courseName, date, comparison, handicaps, 
     skins: skinsLine,
   };
 
+  const results = SUMMARY_OPTIONS.filter((o) => o.key !== 'link' && options.includes(o.key)).map((o) =>
+    lines[o.key as Exclude<SummaryOption, 'link'>]()
+  );
+  const footer = link && options.includes('link') ? ['', `Ver el detalle: ${link}`] : [];
+
   return [
     `⛳ ${courseName} · ${formatDate(date)}`,
     `${name.player1} (HCP ${handicaps[0]}) vs ${name.player2} (HCP ${handicaps[1]}) · golpes netos`,
     '',
-    ...SUMMARY_OPTIONS.filter((o) => options.includes(o.key)).map((o) => lines[o.key]()),
+    ...results,
+    ...footer,
   ].join('\n');
 }
 
@@ -98,6 +107,10 @@ export function normalizePhone(raw: string): string {
   if (!digits) return '';
   return raw.trim().startsWith('+') || digits.length > 10 ? digits : `57${digits}`;
 }
+
+// Página de solo lectura con la comparación de dos jugadores de una partida guardada
+export const comparisonLink = (origin: string, sessionId: string, player1Id: string, player2Id: string) =>
+  `${origin}/comparar?${new URLSearchParams({ partida: sessionId, j1: player1Id, j2: player2Id })}`;
 
 export const whatsAppUrl = (phone: string, text: string) =>
   `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;

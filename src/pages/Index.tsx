@@ -426,6 +426,7 @@ const Index = () => {
                     onNewComparison={handleNewComparison}
                     courseName={gameSession?.course.name}
                     date={gameSession?.date}
+                    sessionId={gameSession?.id}
                   />
                 </div>
               )}

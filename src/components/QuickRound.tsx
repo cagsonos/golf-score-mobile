@@ -331,6 +331,7 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
           initialPlayerIds={[players[0].id, rival.id]}
           courseName={course!.name}
           date={date}
+          sessionId={sessionId ?? undefined}
         />
         <div className="grid gap-2">
           <Button variant="outline" onClick={() => setStep('pickCorrection')} className="h-12 text-base">

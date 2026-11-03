@@ -10,7 +10,7 @@ import MedalBoard from '@/components/MedalBoard';
 import MatchBoard from '@/components/MatchBoard';
 import WhatsAppShareDialog from '@/components/WhatsAppShareDialog';
 import { playersService } from '@/services/golfService';
-import { buildWhatsAppSummary, SummaryOption } from '@/utils/whatsappSummary';
+import { buildWhatsAppSummary, comparisonLink, SummaryOption } from '@/utils/whatsappSummary';
 import { findMe } from '@/utils/quickRound';
 import { useToast } from '@/hooks/use-toast';
 import { Trophy, Target, Medal, Coins, MessageCircle } from 'lucide-react';
@@ -24,9 +24,11 @@ interface PlayerComparisonProps {
   // Con campo y fecha de la partida se puede enviar el resumen por WhatsApp
   courseName?: string;
   date?: Date;
+  // Partida guardada: permite incluir el link de solo lectura en el mensaje
+  sessionId?: string;
 }
 
-export default function PlayerComparison({ players, results, onNewComparison, initialPlayerIds, courseName, date }: PlayerComparisonProps) {
+export default function PlayerComparison({ players, results, onNewComparison, initialPlayerIds, courseName, date, sessionId }: PlayerComparisonProps) {
   const { toast } = useToast();
   const [shareOpen, setShareOpen] = useState(false);
   // Números guardados en esta pantalla: los jugadores llegan por props y no se recargan
@@ -132,6 +134,11 @@ export default function PlayerComparison({ players, results, onNewComparison, in
   const me = findMe(sharePlayers);
   const defaultRecipientId = me && me.id === sharePlayers[1].id ? sharePlayers[0].id : sharePlayers[1].id;
 
+  const link =
+    sessionId && !sessionId.startsWith('temp-')
+      ? comparisonLink(window.location.origin, sessionId, comparison.player1.id, comparison.player2.id)
+      : undefined;
+
   const buildMessage = (options: SummaryOption[]) =>
     buildWhatsAppSummary({
       courseName: courseName!,
@@ -139,6 +146,7 @@ export default function PlayerComparison({ players, results, onNewComparison, in
       comparison,
       handicaps: [comparison.player1.handicap, comparison.player2.handicap],
       options,
+      link,
     });
 
   const savePhone = async (playerId: string, phone: string) => {
@@ -250,6 +258,7 @@ export default function PlayerComparison({ players, results, onNewComparison, in
             onOpenChange={setShareOpen}
             players={sharePlayers}
             defaultRecipientId={defaultRecipientId}
+            canLink={!!link}
             buildMessage={buildMessage}
             onPhoneChange={savePhone}
           />

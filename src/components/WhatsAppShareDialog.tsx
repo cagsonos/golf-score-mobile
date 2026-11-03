@@ -21,6 +21,8 @@ interface WhatsAppShareDialogProps {
   // Los dos jugadores de la comparación; el mensaje se le envía a uno de ellos
   players: [Player, Player];
   defaultRecipientId: string;
+  // Sin partida guardada no hay link que compartir
+  canLink: boolean;
   buildMessage: (options: SummaryOption[]) => string;
   // Se llama con el número normalizado cuando cambió respecto al guardado
   onPhoneChange: (playerId: string, phone: string) => void;
@@ -33,6 +35,7 @@ export default function WhatsAppShareDialog({
   onOpenChange,
   players,
   defaultRecipientId,
+  canLink,
   buildMessage,
   onPhoneChange,
 }: WhatsAppShareDialogProps) {
@@ -41,6 +44,8 @@ export default function WhatsAppShareDialog({
   const recipient = players.find((p) => p.id === recipientId) ?? players[1];
   const [phoneInput, setPhoneInput] = useState(() => savedPhoneInput(recipient));
   const phone = normalizePhone(phoneInput);
+  const options = SUMMARY_OPTIONS.filter((o) => o.key !== 'link' || canLink);
+  const chosen = selected.filter((k) => options.some((o) => o.key === k));
 
   const toggle = (key: SummaryOption, checked: boolean) =>
     setSelected((prev) => (checked ? [...prev, key] : prev.filter((k) => k !== key)));
@@ -52,7 +57,7 @@ export default function WhatsAppShareDialog({
 
   const send = () => {
     // Abrir WhatsApp dentro del clic: si se abre después de un await, el navegador lo bloquea
-    window.open(whatsAppUrl(phone, buildMessage(selected)), '_blank', 'noopener');
+    window.open(whatsAppUrl(phone, buildMessage(chosen)), '_blank', 'noopener');
     if (phone !== (recipient.phone ?? '')) onPhoneChange(recipient.id, phone);
     onOpenChange(false);
   };
@@ -83,7 +88,7 @@ export default function WhatsAppShareDialog({
         <div>
           <Label>¿Qué resultados le envías?</Label>
           <div className="divide-y">
-            {SUMMARY_OPTIONS.map((o) => (
+            {options.map((o) => (
               <Label key={o.key} className="flex items-center gap-3 py-2.5 text-base font-normal cursor-pointer">
                 <Checkbox
                   checked={selected.includes(o.key)}
@@ -112,7 +117,7 @@ export default function WhatsAppShareDialog({
 
         <Button
           onClick={send}
-          disabled={!phone || selected.length === 0}
+          disabled={!phone || chosen.length === 0}
           className="h-12 text-base bg-golf-green hover:bg-golf-green/90"
         >
           <MessageCircle className="w-4 h-4 mr-2" />
