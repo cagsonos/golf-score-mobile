@@ -34,6 +34,8 @@ Flujo principal: `course → players → scores → results → comparison → e
 
 **Inicio rápido** (paso `'quick'`, botón arriba de `course`): [src/components/QuickRound.tsx](src/components/QuickRound.tsx) carga siempre "Club Campestre de la Sabana" y a "Carlos Gutiérrez" (por nombre, en [src/utils/quickRound.ts](src/utils/quickRound.ts)), y liquida rival por rival sin putts. Guarda después de cada rival en una sola partida que crece, y retoma la de hoy si existe. Spec: [docs/superpowers/specs/2026-10-30-inicio-rapido.md](docs/superpowers/specs/2026-10-30-inicio-rapido.md).
 
+**Enviar por WhatsApp** (en la comparación del inicio rápido): [src/components/WhatsAppShareDialog.tsx](src/components/WhatsAppShareDialog.tsx) deja elegir qué resultados mandar y abre `wa.me` con el texto; el usuario toca enviar. El texto se arma en [src/utils/whatsappSummary.ts](src/utils/whatsappSummary.ts). El número se guarda en `players.phone` (solo dígitos, con indicativo; sin indicativo se asume 57). Esa columna **no está en `types.ts`**: el servicio la lee y escribe con cast. Se agregó a mano con [supabase/migrations/20261103120000_players_phone.sql](supabase/migrations/20261103120000_players_phone.sql).
+
 **Path alias:** `@/` → `src/`. Úsalo siempre, no rutas relativas largas.
 
 ### Capas

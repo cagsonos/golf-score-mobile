@@ -112,7 +112,9 @@ export const playersService = {
       lastName: player.last_name,
       code: player.code,
       handicap: player.handicap,
-      teeColor: player.tee_color as 'blue' | 'white' | 'red'
+      teeColor: player.tee_color as 'blue' | 'white' | 'red',
+      // La columna phone no está en los tipos generados de Supabase
+      phone: (player as { phone?: string | null }).phone ?? null
     }));
   },
 
@@ -148,6 +150,7 @@ export const playersService = {
     if (player.code) updateData.code = player.code;
     if (player.handicap !== undefined) updateData.handicap = player.handicap;
     if (player.teeColor) updateData.tee_color = player.teeColor;
+    if (player.phone !== undefined) updateData.phone = player.phone;
 
     const { data, error } = await supabase
       .from('players')

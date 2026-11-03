@@ -1,0 +1,103 @@
+import { ComparisonResult } from '@/types/golf';
+import { getMatchPlayNineStatus, getMatchPlayProgress } from '@/utils/golfCalculations';
+
+// Resumen de la liquidación contra un rival para mandarlo por WhatsApp.
+// WhatsApp pone en negrita lo que va entre *asteriscos*.
+
+export type SummaryOption = 'medal1' | 'medal2' | 'medalTotal' | 'match1' | 'match2' | 'matchTotal' | 'skins';
+
+export const SUMMARY_OPTIONS: { key: SummaryOption; label: string }[] = [
+  { key: 'medal1', label: 'Medal primera vuelta' },
+  { key: 'medal2', label: 'Medal segunda vuelta' },
+  { key: 'medalTotal', label: 'Medal total' },
+  { key: 'match1', label: 'Match primera vuelta' },
+  { key: 'match2', label: 'Match segunda vuelta' },
+  { key: 'matchTotal', label: 'Match total' },
+  { key: 'skins', label: 'Skins' },
+];
+
+export const DEFAULT_SUMMARY_OPTIONS: SummaryOption[] = ['medal1', 'medal2', 'match1', 'match2'];
+
+type Side = 'player1' | 'player2' | 'tie';
+
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const formatDate = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+
+const win = (text: string) => `🥇 *${text}*`;
+
+// "2UP" / "1DOWN" / "AS" (vistos desde el jugador 1) -> ventaja con signo.
+const parseStatus = (status: string) => {
+  const n = Number(status.match(/\d+/)?.[0] ?? 0);
+  return status.includes('UP') ? n : status.includes('DOWN') ? -n : 0;
+};
+
+const sideOf = (lead: number): Side => (lead > 0 ? 'player1' : lead < 0 ? 'player2' : 'tie');
+
+interface SummaryInput {
+  courseName: string;
+  date: Date;
+  comparison: ComparisonResult;
+  // Handicaps de esta partida (pueden diferir del handicap actual del jugador)
+  handicaps: [number, number];
+  options: SummaryOption[];
+}
+
+export function buildWhatsAppSummary({ courseName, date, comparison, handicaps, options }: SummaryInput): string {
+  const { player1, player2, medalPlay, matchPlay, skins } = comparison;
+  const name: Record<'player1' | 'player2', string> = { player1: player1.firstName, player2: player2.firstName };
+
+  const medal = (label: string, s: { player1Score: number; player2Score: number; winner: Side }) => {
+    const p1 = `${name.player1} ${s.player1Score}`;
+    const p2 = `${name.player2} ${s.player2Score}`;
+    if (s.winner === 'tie') return `• ${label}: ${p1} – ${p2} → empate`;
+    return `• ${label}: ${s.winner === 'player1' ? `${win(p1)} – ${p2}` : `${p1} – ${win(p2)}`}`;
+  };
+
+  const matchNine = (label: string, status: string) => {
+    const lead = parseStatus(status);
+    const side = sideOf(lead);
+    return `• ${label}: ${side === 'tie' ? 'empate' : win(`${name[side]} ${Math.abs(lead)} UP`)}`;
+  };
+
+  const matchTotal = () => {
+    const { finalLead, decidedLabel } = getMatchPlayProgress(matchPlay.holeResults);
+    const side = sideOf(finalLead);
+    return `• Match total: ${side === 'tie' ? 'empate' : win(`${name[side]} gana ${decidedLabel}`)}`;
+  };
+
+  const skinsLine = () => {
+    const won = { player1: 0, player2: 0 };
+    skins.holeResults.forEach((h) => h.winner !== 'tie' && won[h.winner]++);
+    const holes = `(${name.player1} ${won.player1}, ${name.player2} ${won.player2})`;
+    if (skins.winner === 'tie') return `• Skins: empate ${holes}`;
+    const diff = Math.abs(skins.player1Skins - skins.player2Skins);
+    return `• Skins: ${win(`${name[skins.winner]} +${diff}`)} ${holes}`;
+  };
+
+  const lines: Record<SummaryOption, () => string> = {
+    medal1: () => medal('Medal 1ª vuelta', medalPlay.frontNine),
+    medal2: () => medal('Medal 2ª vuelta', medalPlay.backNine),
+    medalTotal: () => medal('Medal total', medalPlay.total),
+    match1: () => matchNine('Match 1ª vuelta', matchPlay.frontNineStatus),
+    match2: () => matchNine('Match 2ª vuelta', matchPlay.backNineStatus),
+    matchTotal,
+    skins: skinsLine,
+  };
+
+  return [
+    `⛳ ${courseName} · ${formatDate(date)}`,
+    `${name.player1} (HCP ${handicaps[0]}) vs ${name.player2} (HCP ${handicaps[1]}) · golpes netos`,
+    '',
+    ...SUMMARY_OPTIONS.filter((o) => options.includes(o.key)).map((o) => lines[o.key]()),
+  ].join('\n');
+}
+
+// Deja solo dígitos con indicativo. Sin indicativo (10 dígitos o menos, sin "+") se asume Colombia.
+export function normalizePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  return raw.trim().startsWith('+') || digits.length > 10 ? digits : `57${digits}`;
+}
+
+export const whatsAppUrl = (phone: string, text: string) =>
+  `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;

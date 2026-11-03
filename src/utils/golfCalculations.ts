@@ -160,6 +160,26 @@ export const getMatchPlayNineStatus = (matchResults: MatchPlayResult[], startHol
   }
 };
 
+// Ventaja acumulada del jugador 1 hoyo a hoyo y el momento en que el partido quedó definido:
+// se define cuando la ventaja supera los hoyos que faltan ("3&2"); si se define en el 18, "1 UP".
+export const getMatchPlayProgress = (matchResults: MatchPlayResult[]) => {
+  let running = 0;
+  let decidedAt = -1;
+  let decidedLabel = '';
+  const leads = matchResults.map((h, i) => {
+    if (h.winner === 'player1') running++;
+    else if (h.winner === 'player2') running--;
+    const remaining = matchResults.length - (i + 1);
+    if (decidedAt < 0 && Math.abs(running) > remaining) {
+      decidedAt = i;
+      decidedLabel = remaining > 0 ? `${Math.abs(running)}&${remaining}` : `${Math.abs(running)} UP`;
+    }
+    return running;
+  });
+  const finalLead = decidedAt >= 0 ? leads[decidedAt] : leads[leads.length - 1] ?? 0;
+  return { leads, decidedAt, decidedLabel, finalLead };
+};
+
 // Skins con golpes netos: el hoyo empatado acumula su skin al siguiente.
 // Si los últimos hoyos quedan empatados, esos skins se pierden.
 export const comparePlayersSkins = (

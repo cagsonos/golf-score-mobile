@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { ComparisonResult } from '@/types/golf';
 import { cn } from '@/lib/utils';
+import { getMatchPlayProgress } from '@/utils/golfCalculations';
 import { NetScore, Outcome, SIDE, Scoreboard, Side } from '@/components/scoreParts';
 
 const ROW = 'grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_6.5rem] items-center gap-x-2 px-2';
@@ -48,25 +49,12 @@ export default function MatchBoard({ comparison }: { comparison: ComparisonResul
   const names: Record<Side, string> = { player1: player1.firstName, player2: player2.firstName };
   const holes = matchPlay.holeResults;
 
-  let running = 0;
-  let decidedAt = -1;
-  let decidedLabel = '';
-  const leads = holes.map((h, i) => {
-    if (h.winner === 'player1') running++;
-    else if (h.winner === 'player2') running--;
-    const remaining = holes.length - (i + 1);
-    if (decidedAt < 0 && Math.abs(running) > remaining) {
-      decidedAt = i;
-      decidedLabel = remaining > 0 ? `${Math.abs(running)}&${remaining}` : `${Math.abs(running)} UP`;
-    }
-    return running;
-  });
+  const { leads, decidedAt, decidedLabel, finalLead } = getMatchPlayProgress(holes);
   const maxLead = Math.max(1, ...leads.map(Math.abs));
 
   const won = { player1: 0, player2: 0 };
   holes.forEach((h) => h.winner !== 'tie' && won[h.winner]++);
 
-  const finalLead = decidedAt >= 0 ? leads[decidedAt] : leads[leads.length - 1];
   const matchWinner = leader(finalLead);
   const headline = matchWinner === 'tie' ? 'Partido empatado (AS)' : `${names[matchWinner]} gana ${decidedLabel}`;
 

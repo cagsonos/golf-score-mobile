@@ -18,6 +18,8 @@ export interface Player {
   code: string;
   handicap: number;
   teeColor: 'blue' | 'white' | 'red';
+  // WhatsApp con indicativo, solo dígitos (ej. 573001234567)
+  phone?: string | null;
 }
 
 export interface HoleResult {

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { AlertTriangle, ArrowLeft, Flag, Pencil, UserPlus } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Flag, MessageCircle, Pencil, UserPlus } from 'lucide-react';
 import { GameSession, GolfCourse, Player, RoundResult } from '@/types/golf';
 import { golfCoursesService, playersService, gameSessionsService } from '@/services/golfService';
-import { calculateRoundResult } from '@/utils/golfCalculations';
+import { calculateRoundResult, createComparison } from '@/utils/golfCalculations';
+import { buildWhatsAppSummary, SummaryOption } from '@/utils/whatsappSummary';
 import {
   QUICK_COURSE_NAME,
   QUICK_ME,
@@ -18,6 +19,7 @@ import {
 import QuickPlayerPicker from '@/components/QuickPlayerPicker';
 import ScoreEntry from '@/components/ScoreEntry';
 import PlayerComparison from '@/components/PlayerComparison';
+import WhatsAppShareDialog from '@/components/WhatsAppShareDialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -59,6 +61,7 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
   const [rival, setRival] = useState<Player | null>(null);
   const [correctingId, setCorrectingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   // Jugadores que ya están en session_players (para no insertarlos dos veces al reintentar)
   const savedIds = useRef(new Set<string>());
 
@@ -306,6 +309,34 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
   }
 
   if (step === 'compare' && rival) {
+    // El teléfono vive en el jugador guardado; los de la partida pueden venir sin él
+    const rivalWithPhone = { ...rival, phone: allPlayers.find((p) => p.id === rival.id)?.phone ?? null };
+    const buildMessage = (options: SummaryOption[]) =>
+      buildWhatsAppSummary({
+        courseName: course!.name,
+        date,
+        comparison: createComparison(
+          players[0],
+          rival,
+          results.find((r) => r.playerId === players[0].id)!,
+          results.find((r) => r.playerId === rival.id)!
+        ),
+        handicaps: [players[0].handicap, rival.handicap],
+        options,
+      });
+    const savePhone = async (phone: string) => {
+      try {
+        await playersService.update(rival.id, { phone });
+        setAllPlayers((prev) => prev.map((p) => (p.id === rival.id ? { ...p, phone } : p)));
+      } catch (error) {
+        console.error('Error saving phone:', error);
+        toast({
+          title: 'No se pudo guardar el número',
+          description: 'WhatsApp se abrió igual. La próxima vez tendrás que escribirlo de nuevo.',
+          variant: 'destructive',
+        });
+      }
+    };
     return (
       <div className="space-y-4">
         {/* Volver a ver la liquidación con cualquier rival de la partida */}
@@ -330,7 +361,19 @@ export default function QuickRound({ onFinish }: QuickRoundProps) {
           onNewComparison={() => {}}
           initialPlayerIds={[players[0].id, rival.id]}
         />
+        <WhatsAppShareDialog
+          key={rival.id}
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          rival={rivalWithPhone}
+          buildMessage={buildMessage}
+          onPhoneChange={savePhone}
+        />
         <div className="grid gap-2">
+          <Button variant="outline" onClick={() => setShareOpen(true)} className="h-12 text-base">
+            <MessageCircle className="w-4 h-4 mr-2" />
+            Enviar por WhatsApp
+          </Button>
           <Button variant="outline" onClick={() => setStep('pickCorrection')} className="h-12 text-base">
             <Pencil className="w-4 h-4 mr-2" />
             Corregir scores
