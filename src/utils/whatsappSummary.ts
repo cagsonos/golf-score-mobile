@@ -108,9 +108,32 @@ export function normalizePhone(raw: string): string {
   return raw.trim().startsWith('+') || digits.length > 10 ? digits : `57${digits}`;
 }
 
-// Página de solo lectura con la comparación de dos jugadores de una partida guardada
-export const comparisonLink = (origin: string, sessionId: string, player1Id: string, player2Id: string) =>
-  `${origin}/comparar?${new URLSearchParams({ partida: sessionId, j1: player1Id, j2: player2Id })}`;
+// Página de solo lectura con la comparación de dos jugadores de una partida guardada.
+// Link corto: /c/<8 primeros de la partida>-<4 del jugador 1>-<4 del jugador 2>.
+// Si otro jugador de la partida empieza igual, va el link largo para no confundirlos.
+const SHORT_PLAYER = 4;
+
+export function comparisonLink(
+  origin: string,
+  sessionId: string,
+  player1Id: string,
+  player2Id: string,
+  sessionPlayerIds: string[]
+): string {
+  const short = (id: string) => id.slice(0, SHORT_PLAYER);
+  const ambiguous = [player1Id, player2Id].some(
+    (id) => sessionPlayerIds.filter((other) => short(other) === short(id)).length > 1
+  );
+  if (ambiguous) {
+    return `${origin}/comparar?${new URLSearchParams({ partida: sessionId, j1: player1Id, j2: player2Id })}`;
+  }
+  return `${origin}/c/${sessionId.slice(0, 8)}-${short(player1Id)}-${short(player2Id)}`;
+}
+
+export function parseShortCode(code: string): { session: string; player1: string; player2: string } | null {
+  const m = code.toLowerCase().match(/^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})$/);
+  return m ? { session: m[1], player1: m[2], player2: m[3] } : null;
+}
 
 export const whatsAppUrl = (phone: string, text: string) =>
   `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;

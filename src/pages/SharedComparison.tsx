@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Flag } from 'lucide-react';
 import PlayerComparison from '@/components/PlayerComparison';
 import { gameSessionsService } from '@/services/golfService';
 import { GameSession } from '@/types/golf';
+import { parseShortCode } from '@/utils/whatsappSummary';
 
-// Página de solo lectura que abre el rival desde el link de WhatsApp:
-// /comparar?partida=<id>&j1=<id>&j2=<id>. Muestra solo a esos dos jugadores.
+// Página de solo lectura que abre el rival desde el link de WhatsApp. Muestra solo a esos dos jugadores.
+// Link corto: /c/<8 de la partida>-<4 del jugador 1>-<4 del jugador 2>
+// Link largo (los primeros que se enviaron): /comparar?partida=<id>&j1=<id>&j2=<id>
 
 type State =
   | { status: 'loading' }
@@ -16,9 +18,12 @@ type State =
 
 export default function SharedComparison() {
   const [params] = useSearchParams();
-  const sessionId = params.get('partida');
-  const j1 = params.get('j1');
-  const j2 = params.get('j2');
+  const { code } = useParams();
+  const short = code ? parseShortCode(code) : null;
+  const isShort = short !== null;
+  const sessionId = short?.session ?? params.get('partida');
+  const j1 = short?.player1 ?? params.get('j1');
+  const j2 = short?.player2 ?? params.get('j2');
   const [state, setState] = useState<State>({ status: 'loading' });
 
   useEffect(() => {
@@ -26,19 +31,23 @@ export default function SharedComparison() {
       setState({ status: 'missing' });
       return;
     }
-    gameSessionsService
-      .getById(sessionId)
+    const load = isShort ? gameSessionsService.getByIdPrefix(sessionId) : gameSessionsService.getById(sessionId);
+    load
       .then((session) => {
-        const hasBoth = [j1, j2].every((id) =>
-          session?.results.some((r) => r.playerId === id && r.holeResults.length === 18)
-        );
-        setState(session && hasBoth ? { status: 'ready', session, ids: [j1, j2] } : { status: 'missing' });
+        // En el link corto los jugadores vienen recortados: cada uno debe coincidir con uno solo
+        const find = (id: string) => {
+          const matches = session?.results.filter((r) => r.playerId.startsWith(id) && r.holeResults.length === 18) ?? [];
+          return matches.length === 1 ? matches[0].playerId : null;
+        };
+        const id1 = find(j1);
+        const id2 = find(j2);
+        setState(session && id1 && id2 ? { status: 'ready', session, ids: [id1, id2] } : { status: 'missing' });
       })
       .catch((error) => {
         console.error('Error loading shared comparison:', error);
         setState({ status: 'error' });
       });
-  }, [sessionId, j1, j2]);
+  }, [isShort, sessionId, j1, j2]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-golf-green/10 via-background to-golf-fairway/10 p-3 sm:p-6">

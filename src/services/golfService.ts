@@ -216,6 +216,19 @@ export const gameSessionsService = {
     return data ? this.toGameSession(data) : null;
   },
 
+  // Partida por los 8 primeros caracteres del id (link corto). null si no hay una sola.
+  async getByIdPrefix(prefix: string): Promise<GameSession | null> {
+    const { data, error } = await supabase
+      .from('game_sessions')
+      .select(SESSION_SELECT)
+      .gte('id', `${prefix}-0000-0000-0000-000000000000`)
+      .lte('id', `${prefix}-ffff-ffff-ffff-ffffffffffff`)
+      .limit(2);
+
+    if (error) throw error;
+    return data.length === 1 ? this.toGameSession(data[0]) : null;
+  },
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   toGameSession(session: any): GameSession {
     const course: GolfCourse = {

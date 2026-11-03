@@ -136,7 +136,13 @@ export default function PlayerComparison({ players, results, onNewComparison, in
 
   const link =
     sessionId && !sessionId.startsWith('temp-')
-      ? comparisonLink(window.location.origin, sessionId, comparison.player1.id, comparison.player2.id)
+      ? comparisonLink(
+          window.location.origin,
+          sessionId,
+          comparison.player1.id,
+          comparison.player2.id,
+          players.map(p => p.id)
+        )
       : undefined;
 
   const buildMessage = (options: SummaryOption[]) =>
