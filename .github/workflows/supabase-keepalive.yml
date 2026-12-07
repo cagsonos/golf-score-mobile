@@ -1,25 +1,42 @@
 name: supabase-keepalive
 
-# Ping diario a la DB de Varios-CAG (qfurtndfrvgxburrpvyc) para que el proyecto
-# free-tier registre actividad y no se auto-pause tras ~7 dias sin partidas.
-# El SELECT debe TOCAR la DB; un /health que no consulta Supabase NO sirve.
-# La clave publica basta: golf_courses tiene politica de lectura abierta.
+# Ping a la DB de Varios-CAG (qfurtndfrvgxburrpvyc) para que el proyecto
+# free-tier no se auto-pause.
+#
+# Por qué 3 corridas x 4 lecturas: Supabase pausa si la base no recibe
+# "suficiente actividad de usuarios" en 7 días; su doc dice que "unas pocas
+# consultas cada día" bastan (docs/guides/platform/free-project-pausing,
+# actualizada 2026-09-22). Con 1 lectura diaria la base se pausó igual el
+# 2026-12-04 (aviso por correo el 2026-12-01). Ahora son ~12 consultas al día.
+# Las horas van escalonadas porque GitHub atrasa o se salta corridas programadas.
+#
+# Cada lectura debe TOCAR una tabla real; un /health o la raíz de PostgREST
+# NO sirve. La clave pública basta: las tablas tienen lectura abierta (RLS).
 
 on:
   schedule:
-    - cron: "0 6 * * *"   # diario 06:00 UTC (01:00 Bogota)
-  workflow_dispatch: {}    # disparo manual de verificacion
+    - cron: "17 2,10,18 * * *"   # 3 veces al día (21:17, 05:17 y 13:17 Bogotá)
+  workflow_dispatch: {}           # disparo manual de verificación
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Ping Supabase REST (SELECT 1 fila de golf_courses)
+      - name: Ping Supabase REST (SELECT 1 fila de 4 tablas)
         run: |
-          curl -sf "https://qfurtndfrvgxburrpvyc.supabase.co/rest/v1/golf_courses?select=id&limit=1" \
-            -H "apikey: $SUPABASE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_KEY" \
-            -o /dev/null -w "HTTP %{http_code}\n"
+          fallos=0
+          for tabla in golf_courses players game_sessions hole_results; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" \
+              "https://qfurtndfrvgxburrpvyc.supabase.co/rest/v1/${tabla}?select=id&limit=1" \
+              -H "apikey: $SUPABASE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_KEY")
+            echo "${tabla}: HTTP ${code}"
+            [ "$code" = "200" ] || fallos=$((fallos + 1))
+          done
+          if [ "$fallos" -gt 0 ]; then
+            echo "::error::${fallos} lecturas fallaron. Si todas dan 000, la base está pausada."
+            exit 1
+          fi
         env:
           SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
